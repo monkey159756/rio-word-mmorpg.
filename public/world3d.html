@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#101b2d"><title>RIO WORD – Thế giới 3D thử nghiệm</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101b2d;color:#fff;font-family:system-ui,Arial;touch-action:none}#world{position:absolute;inset:0}#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;gap:8px}#hud>*{pointer-events:auto}.panel{background:#101b2ddd;border:1px solid #8bd5ff66;border-radius:12px;padding:8px 12px;backdrop-filter:blur(8px);font-size:12px}button{border:1px solid #b6e6ff88;background:#173b58;color:white;padding:9px 12px;border-radius:10px;font-weight:700}#joy{position:absolute;bottom:22px;left:22px;width:116px;height:116px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff77}#knob{position:absolute;left:35px;top:35px;width:42px;height:42px;border-radius:50%;background:#e8f6ffdd;border:2px solid white}#hint{position:absolute;bottom:24px;right:18px;max-width:160px;text-align:right;line-height:1.5}#loading{position:absolute;inset:0;display:grid;place-items:center;background:#101b2d;color:#dff4ff;font-weight:700}
+</style></head><body><div id="world"></div><div id="loading">Đang dựng thế giới RIO 3D…</div>
+<div id="hud"><div class="panel"><b>RIO WORD · 3D WORLD</b><br><span id="coords">Khu vực: Thung lũng Bình Minh</span></div><button onclick="location.href='/'">← Về bản game hiện tại</button></div>
+<div id="joy"><div id="knob"></div></div><div id="hint" class="panel">Di chuyển bằng cần ảo<br>hoặc WASD / phím mũi tên</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const host=document.querySelector('#world'),loading=document.querySelector('#loading');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91d5ee);scene.fog=new THREE.Fog(0x91d5ee,35,115);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdff6ff,0x52613c,2));
+const sun=new THREE.DirectionalLight(0xfff0cf,2.3);sun.position.set(-25,38,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180,1,1),mat(0x5e9b62));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const water=new THREE.Mesh(new THREE.CircleGeometry(12,48),new THREE.MeshStandardMaterial({color:0x39b9d1,roughness:.25,metalness:.1}));water.rotation.x=-Math.PI/2;water.position.set(-18,.04,-12);scene.add(water);
+function tree(x,z,s=1){const g=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.28*s,2*s,7),mat(0x795033));trunk.position.y=s;trunk.castShadow=true;g.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.IcosahedronGeometry((1.15-i*.13)*s,1),mat([0x26734a,0x318653,0x3c985b][i]));crown.position.set((i-1)*.28*s,(2.25+i*.48)*s,0);crown.castShadow=true;g.add(crown)}g.position.set(x,0,z);scene.add(g)}
+for(let i=0;i<85;i++){let a=i*2.399,r=17+(i%9)*5;tree(Math.cos(a)*r,Math.sin(a)*r,.65+(i%4)*.17)}
+for(let i=0;i<12;i++){let x=(i%4-1.5)*12,z=-28-Math.floor(i/4)*9;const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(2+(i%3),0),mat(0x87969a));rock.position.set(x,1,z);rock.rotation.set(i*.2,i*.4,0);rock.castShadow=true;scene.add(rock)}
+// distant stylized mountains
+for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.ConeGeometry(10+(i%3)*3,18+(i%4)*4,5),mat(i%2?0x718f9c:0x819eaa));m.position.set(-85+i*13,8,-75-(i%3)*9);scene.add(m)}
+// hero: original low-poly adventurer
+const hero=new THREE.Group();scene.add(hero);
+const skin=mat(0xf0bd91),cloth=mat(0x263c78),gold=mat(0xf4c65e),dark=mat(0x202638),glow=mat(0x55e5ff,.35);
+function part(geo,m,x,y,z,sx=1,sy=1,sz=1){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;hero.add(o);return o}
+part(new THREE.CapsuleGeometry(.48,.95,4,8),cloth,0,1.45,0);
+part(new THREE.SphereGeometry(.43,12,10),skin,0,2.45,0);
+part(new THREE.SphereGeometry(.47,10,8),dark,0,2.72,-.03,1.1,.55,1.05);
+part(new THREE.BoxGeometry(.82,.16,.65),gold,0,2.55,.05);
+part(new THREE.BoxGeometry(.16,.7,.18),gold,-.57,1.45,0);
+part(new THREE.BoxGeometry(.16,.7,.18),gold,.57,1.45,0);
+const legL=part(new THREE.CapsuleGeometry(.16,.55,3,6),dark,-.23,.48,0),legR=part(new THREE.CapsuleGeometry(.16,.55,3,6),dark,.23,.48,0);
+const sword=new THREE.Group();const blade=new THREE.Mesh(new THREE.BoxGeometry(.12,1.45,.09),glow);blade.position.y=.8;sword.add(blade);const guard=new THREE.Mesh(new THREE.BoxGeometry(.55,.1,.16),gold);guard.position.y=.12;sword.add(guard);sword.position.set(.72,1.2,.1);hero.add(sword);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(.68,.045,8,32),new THREE.MeshBasicMaterial({color:0x74efff}));ring.rotation.x=Math.PI/2;ring.position.y=.08;hero.add(ring);
+hero.position.set(0,0,5);
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let joy={x:0,y:0},drag=false;const j=document.querySelector('#joy'),k=document.querySelector('#knob');
+function moveJoy(e){const r=j.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,L=Math.min(36,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joy.x=Math.cos(a)*L/36;joy.y=Math.sin(a)*L/36;k.style.left=(35+Math.cos(a)*L)+'px';k.style.top=(35+Math.sin(a)*L)+'px'}
+j.addEventListener('pointerdown',e=>{drag=true;j.setPointerCapture(e.pointerId);moveJoy(e)});j.addEventListener('pointermove',e=>{if(drag)moveJoy(e)});function stop(){drag=false;joy={x:0,y:0};k.style.left='35px';k.style.top='35px'}j.addEventListener('pointerup',stop);j.addEventListener('pointercancel',stop);
+camera.position.set(0,7,12);let last=performance.now(),walk=0;
+function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-last)/1000,.04);last=now;
+let x=joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),z=joy.y+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);let len=Math.hypot(x,z);if(len>1){x/=len;z/=len}
+if(len>.05){hero.position.x+=x*7*dt;hero.position.z+=z*7*dt;hero.rotation.y=Math.atan2(x,z);walk+=dt*10;legL.rotation.x=Math.sin(walk)*.55;legR.rotation.x=-Math.sin(walk)*.55}else{legL.rotation.x*=.8;legR.rotation.x*=.8}
+hero.position.x=THREE.MathUtils.clamp(hero.position.x,-68,68);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-68,68);
+const target=new THREE.Vector3(hero.position.x,hero.position.y+2,hero.position.z);const desired=new THREE.Vector3(hero.position.x,hero.position.y+7,hero.position.z+11);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(target);
+renderer.render(scene,camera)}
+requestAnimationFrame(frame);loading.remove();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
