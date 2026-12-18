@@ -945,6 +945,42 @@ function connectGameSocket() {
   socket.on('zone_peers', (list) => {
     remotePeers = Array.isArray(list) ? list.filter((p) => p && p.id !== socket.id) : [];
   });
+  socket.on('zone_mobs_sync', (data) => {
+    if (!data || Number(data.zoneId) !== Number(state.zoneId) || !Array.isArray(data.mobs)) return;
+    mobs = data.mobs.map(m => ({ ...m }));
+    respawnQueue = [];
+  });
+  socket.on('mob_kill_reward', ({ mob, zoneId }) => {
+    if (!mob || Number(zoneId) !== Number(state.zoneId)) return;
+    state.rio += Number(mob.rioDrop || 0);
+    state.quests.kills++;
+    if (mob.isBoss) {
+      state.quests.bossKills++;
+      if (!state.quests.defeatedBossMaps.includes(state.zoneId)) state.quests.defeatedBossMaps.push(state.zoneId);
+      state.inv.bossMat += 2; state.inv.enhStones += 1;
+      if (Math.random() < 0.55) state.inv.bpRare += 1;
+      if (Math.random() < 0.35) state.inv.bpEpic += 1;
+      if (Math.random() < 0.20) state.inv.bpLegend += 1;
+    } else if (Math.random() < 0.65) state.inv.oreCommon += 5;
+    gainXp(mob.isBoss ? 35 : 10);
+    addFloating(state.x, state.y - 30, (mob.isBoss ? '👑 Boss +' : '+') + Number(mob.rioDrop || 0) + ' RIO', '#fde047');
+    updateHUD();
+  });
+  socket.on('pvp_hit', data => {
+    if (!data) return;
+    state.hp = Math.max(0, Math.min(state.maxHp, Number(data.hp) || 0));
+    addFloating(state.x, state.y - 28, '⚔️ -' + Number(data.damage || 0), '#fb7185');
+    if (data.dead) toast('💀 Bạn bị ' + String(data.from || 'người chơi') + ' hạ gục!');
+    updateHUD();
+  });
+  socket.on('pvp_respawn', data => {
+    if (!data) return;
+    state.hp = Number(data.hp) || state.maxHp; state.x = Number(data.x) || 540; state.y = Number(data.y) || 360;
+    toast('✨ Bạn đã hồi sinh sau khi bị PK.'); updateHUD(); pushPeerSync();
+  });
+  socket.on('pvp_attack_result', data => {
+    if (data) addFloating(state.x, state.y - 38, '⚔️ Đánh ' + data.targetName + ' -' + data.damage, '#fb7185');
+  });
   socket.on('market_sync', (data) => {
     if (data && Array.isArray(data.listings)) {
       state.marketListings = data.listings;
@@ -1000,6 +1036,7 @@ function pushPeerSync() {
     pkEnabled: state.pkEnabled, zoneId: state.zoneId, x: state.x, y: state.y,
     activeMountId: state.activeMountId
   });
+  if (state.zoneId > 0 && mobs.length) socket.emit('zone_mobs_init', { zoneId: state.zoneId, mobs });
 }
 
 const canvas = document.getElementById('game');
@@ -3675,41 +3712,40 @@ function triggerSkillSlot(slotIdx) {
 
 function dealAreaDamage(dmg, range, isSkill) {
   let hitAny = false;
-  for (let i = mobs.length - 1; i >= 0; i--) {
-    const m = mobs[i];
-    if (Math.hypot(m.x - state.x, m.y - state.y) <= range) {
+  const hitMobs = mobs.filter(m => Math.hypot(m.x - state.x, m.y - state.y) <= range);
+  if (socket && socket.connected && state.zoneId > 0) {
+    if (hitMobs.length) {
       hitAny = true;
-      m.hp -= dmg;
-      m.hitFlash = isSkill ? 14 : 9;
-      m.aggroFromHit = true;
-      if (!isSkill) {
-        spawnSkillEffect(state.x, state.y, { fx: 'flame_nova', icon: '⚔️', color: '#fde047' }, m.x, m.y);
-      }
-      addFloating(m.x, m.y - 22, (isSkill ? '💥 -' : '⚔️ -') + dmg, isSkill ? '#67e8f9' : '#fde047');
-      if (m.hp <= 0) {
-        state.rio += m.rioDrop;
-        state.quests.kills++;
-        if (m.isBoss) {
-          state.quests.bossKills++;
-          if (!state.quests.defeatedBossMaps.includes(state.zoneId)) state.quests.defeatedBossMaps.push(state.zoneId);
+      hitMobs.forEach(m => {
+        if (!isSkill) spawnSkillEffect(state.x, state.y, { fx: 'flame_nova', icon: '⚔️', color: '#fde047' }, m.x, m.y);
+        addFloating(m.x, m.y - 22, (isSkill ? '💥 -' : '⚔️ -') + dmg, isSkill ? '#67e8f9' : '#fde047');
+      });
+      socket.emit('mob_attack', { ids: hitMobs.map(m => m.id), damage: dmg });
+    }
+    if (state.pkEnabled && ZONES[state.zoneId].pkAllowed) {
+      (remotePeers || []).forEach(peer => {
+        if (!peer || !peer.pkEnabled || peer.hp <= 0 || Math.hypot(peer.x - state.x, peer.y - state.y) > range) return;
+        hitAny = true;
+        socket.emit('pvp_attack', { targetId: peer.id, damage: Math.max(1, Math.round(dmg)) });
+      });
+    }
+  } else {
+    for (let i = mobs.length - 1; i >= 0; i--) {
+      const m = mobs[i];
+      if (Math.hypot(m.x - state.x, m.y - state.y) <= range) {
+        hitAny = true; m.hp -= dmg; m.hitFlash = isSkill ? 14 : 9; m.aggroFromHit = true;
+        addFloating(m.x, m.y - 22, (isSkill ? '💥 -' : '⚔️ -') + dmg, isSkill ? '#67e8f9' : '#fde047');
+        if (m.hp <= 0) {
+          state.rio += m.rioDrop; state.quests.kills++;
+          if (m.isBoss) { state.quests.bossKills++; if (!state.quests.defeatedBossMaps.includes(state.zoneId)) state.quests.defeatedBossMaps.push(state.zoneId); state.inv.bossMat += 2; state.inv.enhStones += 1; }
+          gainXp(m.isBoss ? 35 : 10);
+          respawnQueue.push({ zoneId: state.zoneId, slotIdx: m.slotIdx, isBoss: m.isBoss, timerMs: m.isBoss ? 300000 : 3000 });
+          mobs.splice(i, 1);
         }
-        gainXp(m.isBoss ? 35 : 10);
-        if (m.isBoss) {
-          state.inv.bossMat += 2;
-          state.inv.enhStones += 1;
-          if (Math.random() < 0.55) state.inv.bpRare += 1;
-          if (Math.random() < 0.35) state.inv.bpEpic += 1;
-          if (Math.random() < 0.20) state.inv.bpLegend += 1;
-        } else if (Math.random() < 0.65) {
-          state.inv.oreCommon += 5;
-        }
-        respawnQueue.push({ zoneId: state.zoneId, slotIdx: m.slotIdx, isBoss: m.isBoss, timerMs: m.isBoss ? 300000 : 3000 });
-        addFloating(m.x, m.y - 30, (m.isBoss ? '👑 Boss +' : '+') + m.rioDrop + ' RIO', '#fde047');
-        mobs.splice(i, 1);
       }
     }
   }
-  if (!hitAny && !isSkill) toast('Không có quái nào trong tầm đánh (nút ĐÁNH chỉ đánh quái).');
+  if (!hitAny && !isSkill) toast(state.pkEnabled ? 'Không có mục tiêu trong tầm đánh.' : 'Không có quái/người chơi trong tầm đánh.');
   updateHUD();
 }
 
@@ -5063,7 +5099,7 @@ function loop(ts) {
       enterZone(state.zoneId - 1, WORLD.w - 72, 360);
     }
 
-    for (let r = respawnQueue.length - 1; r >= 0; r--) {
+    if (!(socket && socket.connected && state.zoneId > 0)) for (let r = respawnQueue.length - 1; r >= 0; r--) {
       const item = respawnQueue[r];
       item.timerMs -= rawDeltaMs;
       if (item.timerMs <= 0) {
