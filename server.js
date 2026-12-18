@@ -78,15 +78,29 @@ io.on('connection',async socket=>{
   zoneMobs.set(p.zoneId,list);sendMobs(p.zoneId);
   for(const m of killed){socket.emit('mob_kill_reward',{mob:m,zoneId:p.zoneId});scheduleMobRespawn(p.zoneId,m);}
  });
+ socket.on('skill_cast',data=>{
+  const p=peers.get(socket.id);if(!p||p.zoneId<2||!data||typeof data!=='object')return;
+  const allowedFx=new Set(['flame_nova','thunder_bolt','storm_vortex','blade_crescent','star_burst','dragon_wave']);
+  const fx=String(data.fx||'');if(!allowedFx.has(fx))return;
+  const color=/^#[0-9a-f]{6}$/i.test(String(data.color||''))?String(data.color):'#fde047';
+  const x=clamp(data.x,0,1120),y=clamp(data.y,0,720);
+  const targetX=clamp(data.targetX??x,0,1120),targetY=clamp(data.targetY??y,0,720);
+  socket.to('zone:'+p.zoneId).emit('skill_cast',{zoneId:p.zoneId,fx,icon:String(data.icon||'✨').slice(0,8),color,x,y,targetX,targetY,from:p.name});
+ });
  socket.on('pvp_attack',data=>{
   const attacker=peers.get(socket.id);const target=peers.get(String(data?.targetId||''));
-  if(!attacker||!target||attacker.id===target.id||attacker.zoneId<2||attacker.zoneId!==target.zoneId||!attacker.pkEnabled||!target.pkEnabled)return;
+  // Only the attacker must enable PK; targets do not need to enable it.
+  if(!attacker||!target||attacker.id===target.id||attacker.zoneId<2||attacker.zoneId!==target.zoneId||!attacker.pkEnabled)return;
   if(target.hp<=0||Math.hypot(attacker.x-target.x,attacker.y-target.y)>180)return;
   const damage=clamp(data.damage,1,Math.max(1,attacker.lv*100));target.hp=Math.max(0,target.hp-damage);
   const targetSocket=io.sockets.sockets.get(target.id);if(targetSocket)targetSocket.emit('pvp_hit',{hp:target.hp,maxHp:target.maxHp,from:attacker.name,damage,dead:target.hp<=0});
   socket.emit('pvp_attack_result',{targetId:target.id,targetName:target.name,damage,dead:target.hp<=0});
-  if(target.hp<=0){target.hp=target.maxHp;target.x=540;target.y=360;const ts=io.sockets.sockets.get(target.id);if(ts)ts.emit('pvp_respawn',{hp:target.hp,x:target.x,y:target.y,by:attacker.name});}
-  broadcastZone(attacker.zoneId);
+  if(target.hp<=0){
+   const oldZone=target.zoneId;target.hp=target.maxHp;target.zoneId=0;target.x=540;target.y=360;target.pkEnabled=false;
+   const ts=io.sockets.sockets.get(target.id);
+   if(ts){ts.leave('zone:'+oldZone);ts.join('zone:0');ts.emit('pvp_respawn',{hp:target.hp,zoneId:0,x:target.x,y:target.y,by:attacker.name});}
+   broadcastZone(oldZone);broadcastZone(0);
+  } else broadcastZone(attacker.zoneId);
  });
  socket.on('disconnect',()=>{const old=peers.get(socket.id);peers.delete(socket.id);if(old)broadcastZone(old.zoneId);});
 });
