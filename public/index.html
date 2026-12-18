@@ -5370,9 +5370,16 @@ charNameInput.addEventListener('input', () => {
 
 document.getElementById('btn-confirm-char').onclick = async () => {
   SOUND.unlock();
-  const raw = document.getElementById('input-char-name').value.normalize('NFC').trim().replace(/\\s+/g, ' ');
-  const visibleLength = Array.from(raw).length;
-  if (!raw || visibleLength < 3 || visibleLength > 16) return toast('Tên nhân vật phải từ 3–16 ký tự.');
+  const raw = document.getElementById('input-char-name').value.normalize('NFC').trim().replace(/\s+/g, ' ');
+  // Count visible name characters, excluding spaces; Vietnamese combining marks are
+  // grouped into one visible character on browsers that support Intl.Segmenter.
+  const segments = typeof Intl !== 'undefined' && Intl.Segmenter
+    ? Array.from(new Intl.Segmenter('vi', { granularity: 'grapheme' }).segment(raw), item => item.segment)
+    : Array.from(raw);
+  const visibleLength = segments.filter(ch => !/^\s+$/.test(ch)).length;
+  if (!raw || visibleLength < 3 || visibleLength > 16) {
+    return toast(`Tên nhân vật cần 3–16 chữ cái (không tính dấu cách). Hiện tại: ${visibleLength}.`);
+  }
   if (!authToken) return toast('Vui lòng đăng nhập trước.');
   state.name = raw;
   try {
