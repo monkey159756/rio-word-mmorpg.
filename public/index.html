@@ -995,8 +995,24 @@ function connectGameSocket() {
   });
   socket.on('pvp_respawn', data => {
     if (!data) return;
-    state.hp = Number(data.hp) || state.maxHp; state.x = Number(data.x) || 540; state.y = Number(data.y) || 360;
-    toast('✨ Bạn đã hồi sinh sau khi bị PK.'); updateHUD(); pushPeerSync();
+    state.hp = Number(data.hp) || state.maxHp;
+    if (Number.isFinite(Number(data.zoneId)) && Number(data.zoneId) !== state.zoneId) {
+      enterZone(Number(data.zoneId), Number(data.x) || 540, Number(data.y) || 360);
+    } else {
+      state.x = Number(data.x) || 540; state.y = Number(data.y) || 360;
+      pushPeerSync();
+    }
+    toast('✨ Bạn đã hồi sinh tại Map 1.'); updateHUD();
+  });
+  socket.on('skill_cast', data => {
+    if (!data || Number(data.zoneId) !== Number(state.zoneId)) return;
+    const fx = String(data.fx || 'flame_nova');
+    const allowedFx = ['flame_nova','thunder_bolt','storm_vortex','blade_crescent','star_burst','dragon_wave'];
+    if (!allowedFx.includes(fx)) return;
+    spawnSkillEffect(Number(data.x) || 0, Number(data.y) || 0, {
+      fx, icon: String(data.icon || '✨').slice(0,8),
+      color: /^#[0-9a-f]{6}$/i.test(String(data.color || '')) ? data.color : '#fde047'
+    }, Number(data.targetX) || Number(data.x) || 0, Number(data.targetY) || Number(data.y) || 0);
   });
   socket.on('pvp_attack_result', data => {
     if (data) addFloating(state.x, state.y - 38, '⚔️ Đánh ' + data.targetName + ' -' + data.damage, '#fb7185');
@@ -3757,6 +3773,10 @@ function triggerSkillSlot(slotIdx) {
   state.mp -= book.mpCost;
   state.skillCooldowns[bookId] = book.cdSec * 1000;
   spawnSkillEffect(state.x, state.y, book, state.x, state.y);
+  if (socket && socket.connected && state.zoneId >= 2) {
+    socket.emit('skill_cast', { fx: book.fx, icon: book.icon, color: book.color,
+      x: state.x, y: state.y, targetX: state.x, targetY: state.y });
+  }
   SOUND.sfx('skill');
   dealAreaDamage(Math.round(currentAtk() * book.mult), book.fx === 'dragon_wave' ? 135 : 112, true);
 }
@@ -3775,7 +3795,7 @@ function dealAreaDamage(dmg, range, isSkill) {
     }
     if (state.pkEnabled && ZONES[state.zoneId].pkAllowed) {
       (remotePeers || []).forEach(peer => {
-        if (!peer || !peer.pkEnabled || peer.hp <= 0 || Math.hypot(peer.x - state.x, peer.y - state.y) > range) return;
+        if (!peer || peer.hp <= 0 || Math.hypot(peer.x - state.x, peer.y - state.y) > range) return;
         hitAny = true;
         socket.emit('pvp_attack', { targetId: peer.id, damage: Math.max(1, Math.round(dmg)) });
       });
