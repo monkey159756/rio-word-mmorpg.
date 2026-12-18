@@ -142,9 +142,42 @@ input,select{background:rgba(8,14,26,.85);color:#fff;border:1px solid rgba(255,2
 .guild-boss-map:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(125deg,transparent 0 34px,rgba(255,255,255,.025) 35px 37px);pointer-events:none}
 .guild-boss-map>*{position:relative}.guild-boss-stage{display:flex;align-items:center;justify-content:space-around;gap:10px;min-height:100px;text-align:center}.guild-boss-avatar{font-size:54px;filter:drop-shadow(0 0 14px rgba(248,113,113,.8));animation:gBossPulse 1.8s infinite alternate}.guild-hero-avatar{font-size:42px;filter:drop-shadow(0 0 10px rgba(96,165,250,.65))}@keyframes gBossPulse{to{transform:scale(1.08);filter:drop-shadow(0 0 22px rgba(248,113,113,1))}}
 .guild-boss-hp{height:11px;border-radius:99px;background:#334155;overflow:hidden;border:1px solid rgba(255,255,255,.2)}.guild-boss-hp>i{display:block;height:100%;background:linear-gradient(90deg,#dc2626,#fb923c);transition:width .2s}.guild-shop-item{display:flex;flex-direction:column;gap:5px;justify-content:space-between;min-height:88px}
+
+#auth-screen{position:fixed;inset:0;z-index:200;background:radial-gradient(circle at 50% 15%,#253c68,#0b1220 65%);display:flex;align-items:center;justify-content:center;padding:16px}
+#auth-screen.hidden{display:none}
+.auth-card{width:min(420px,94vw);padding:20px;border:1px solid rgba(196,181,253,.55);border-radius:18px;background:linear-gradient(180deg,#1c2b49,#101a2d);box-shadow:0 18px 60px #0009}
+.auth-card h2{margin:0 0 6px;color:#ffe28a;text-align:center;font-size:21px}
+.auth-sub{color:#cbd5e1;text-align:center;font-size:12px;margin-bottom:16px}
+.auth-tabs{display:flex;gap:8px;margin-bottom:12px}
+.auth-tabs button{flex:1;padding:9px;border-radius:9px;background:#263b60;color:#dbeafe;border:1px solid #60769c}
+.auth-tabs button.active{background:#7c3aed;border-color:#c4b5fd;color:white}
+.auth-card label{display:block;font-size:12px;color:#dbeafe;margin:10px 0 5px}
+.auth-card input{width:100%;padding:11px;font-size:14px;border-radius:9px}
+.auth-submit{width:100%;margin-top:16px;padding:12px;font-size:14px}
+#auth-error{min-height:18px;color:#fca5a5;font-size:12px;text-align:center;margin-top:9px}
+#btn-logout{background:rgba(127,29,29,.65);border-color:#f87171;color:#fee2e2}
+
 </style>
 </head>
 <body>
+
+<div id="auth-screen">
+  <div class="auth-card">
+    <h2>⚔️ RIO WORD</h2>
+    <div class="auth-sub">Đăng nhập tài khoản riêng để lưu nhân vật trên máy chủ</div>
+    <div class="auth-tabs">
+      <button type="button" id="auth-tab-login" class="active">Đăng nhập</button>
+      <button type="button" id="auth-tab-register">Tạo tài khoản</button>
+    </div>
+    <label for="auth-username">Tên tài khoản</label>
+    <input id="auth-username" autocomplete="username" maxlength="24" placeholder="3–24 chữ, số hoặc dấu _">
+    <label for="auth-password">Mật khẩu</label>
+    <input id="auth-password" type="password" autocomplete="current-password" maxlength="128" placeholder="Ít nhất 8 ký tự">
+    <button type="button" id="auth-submit" class="btn-primary auth-submit">Đăng nhập</button>
+    <div id="auth-error"></div>
+  </div>
+</div>
+
 <div id="app">
   <!-- Top HUD bar: Tên · HP/MP · Cấp · Lực Chiến · RIO -->
   <div id="hud">
@@ -180,7 +213,7 @@ input,select{background:rgba(8,14,26,.85);color:#fff;border:1px solid rgba(255,2
       <button class="hud-btn gold" id="btn-forge">🔨 Rèn</button>
       <button class="hud-btn gold" id="btn-market">🏪 Chợ</button>
       <button class="hud-btn active-toggle" id="btn-sound">🔊 Âm Thanh</button>
-      <button class="hud-btn" id="btn-fs">⛶</button>
+      <button class="hud-btn" id="btn-logout">🚪 Thoát</button><button class="hud-btn" id="btn-fs">⛶</button>
     </div>
   </div>
 
@@ -275,6 +308,7 @@ input,select{background:rgba(8,14,26,.85);color:#fff;border:1px solid rgba(255,2
   </div>
 </div>
 
+<script src="/socket.io/socket.io.js"></script>
 <script>
 // Core constants and visual effect helpers
 const MARKET_MIN_RIO = 100000;
@@ -832,8 +866,36 @@ function rioSavePlayer() {
     console.warn('RIO WORD: khong luu duoc du lieu nhan vat', err);
   }
 }
-rioHasSavedCharacter = rioLoadPlayerSave();
-setInterval(rioSavePlayer, 2000);
+// Character data is loaded per authenticated account from PostgreSQL.
+let authToken = localStorage.getItem('rio_word_auth_token') || '';
+let gameStarted = false;
+let saveInFlight = false;
+let savePending = false;
+rioHasSavedCharacter = false;
+async function apiRequest(url, method='GET', body=null) {
+  const headers = {};
+  if (authToken) headers.Authorization = 'Bearer ' + authToken;
+  if (body !== null) headers['Content-Type'] = 'application/json';
+  const response = await fetch(url, { method, headers, body: body === null ? undefined : JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Lỗi kết nối máy chủ.');
+  return data;
+}
+async function syncCharacterToServer() {
+  if (!authToken || !rioHasSavedCharacter || saveInFlight) { savePending = true; return; }
+  saveInFlight = true; savePending = false;
+  try { await apiRequest('/api/character', 'PUT', { character: state }); }
+  catch (err) { console.warn('RIO WORD: chưa đồng bộ được nhân vật', err); }
+  finally {
+    saveInFlight = false;
+    if (savePending) { savePending = false; syncCharacterToServer(); }
+  }
+}
+function rioSavePlayer() {
+  if (!authToken || !rioHasSavedCharacter) return;
+  syncCharacterToServer();
+}
+setInterval(rioSavePlayer, 5000);
 window.addEventListener('pagehide', rioSavePlayer);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') rioSavePlayer(); });
 
@@ -874,8 +936,12 @@ let mobs = [];
 let oreNodes = [];
 let respawnQueue = [];
 
-const socket = typeof window.io === 'function' ? window.io() : null;
-if (socket && typeof socket.on === 'function') {
+let socket = null;
+function connectGameSocket() {
+  if (typeof window.io !== 'function' || !authToken) return;
+  if (socket) socket.disconnect();
+  socket = window.io({ auth: { token: authToken } });
+  if (socket && typeof socket.on === 'function') {
   socket.on('zone_peers', (list) => {
     remotePeers = Array.isArray(list) ? list.filter((p) => p && p.id !== socket.id) : [];
   });
@@ -923,6 +989,7 @@ if (socket && typeof socket.on === 'function') {
     toast(`Sạp chợ đã bán <b>${item.itemName}</b> · Nhận <b>+${Number(item.priceRio || 0).toLocaleString()} RIO</b>!`);
   });
   socket.on('market_error', (msg) => toast(msg));
+  }
 }
 
 function pushPeerSync() {
@@ -5203,28 +5270,102 @@ document.getElementById('btn-edit-char').onclick = () => {
   document.getElementById('modal-char').classList.add('open');
 };
 
-document.getElementById('btn-confirm-char').onclick = () => {
+document.getElementById('btn-confirm-char').onclick = async () => {
   SOUND.unlock();
   const raw = document.getElementById('input-char-name').value.trim();
-  if (raw) state.name = raw.slice(0, 16);
-  closeModal('modal-char');
-  updateHUD();
-  rioHasSavedCharacter = true;
-  rioSavePlayer();
-  pushPeerSync();
-  toast(`Chào mừng <b>${state.name}</b> đến với <b>RIO WORD (42 Bản Đồ)</b>!`);
+  if (!raw || raw.length < 3 || raw.length > 16) return toast('Tên nhân vật phải từ 3–16 ký tự.');
+  if (!authToken) return toast('Vui lòng đăng nhập trước.');
+  state.name = raw;
+  try {
+    await apiRequest('/api/character', 'PUT', { character: state });
+    rioHasSavedCharacter = true;
+    closeModal('modal-char');
+    startAuthenticatedGame();
+    toast(`Chào mừng <b>${state.name}</b> đến với <b>RIO WORD</b>!`);
+  } catch (err) {
+    toast('⚠️ ' + err.message);
+  }
 };
 
-ensureNpcMarketFresh(false);
-selectArchetype(rioHasSavedCharacter ? state.archetype : 'flame');
-document.getElementById('input-char-name').value = state.name;
-if (!rioHasSavedCharacter) {
-  document.getElementById('modal-char').classList.add('open');
-} else {
-  updateHUD();
+let authMode = 'login';
+function setAuthMode(mode) {
+  authMode = mode;
+  document.getElementById('auth-tab-login').classList.toggle('active', mode === 'login');
+  document.getElementById('auth-tab-register').classList.toggle('active', mode === 'register');
+  document.getElementById('auth-submit').textContent = mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản';
+  document.getElementById('auth-password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  document.getElementById('auth-error').textContent = '';
 }
-enterZone(state.zoneId || 0, state.x || 540, state.y || 360);
-requestAnimationFrame(loop);
+document.getElementById('auth-tab-login').onclick = () => setAuthMode('login');
+document.getElementById('auth-tab-register').onclick = () => setAuthMode('register');
+
+function startAuthenticatedGame() {
+  if (gameStarted) return;
+  gameStarted = true;
+  document.getElementById('auth-screen').classList.add('hidden');
+  ensureNpcMarketFresh(false);
+  updateHUD();
+  connectGameSocket();
+  enterZone(state.zoneId || 0, state.x || 540, state.y || 360);
+  requestAnimationFrame(loop);
+}
+async function completeAuthentication(token) {
+  authToken = token;
+  localStorage.setItem('rio_word_auth_token', token);
+  const result = await apiRequest('/api/character');
+  const character = result.character || {};
+  const hasCharacter = !!(character.name && character.archetype);
+  if (hasCharacter) {
+    rioMergeSaved(state, character);
+    rioHasSavedCharacter = true;
+    selectArchetype(state.archetype);
+    document.getElementById('input-char-name').value = state.name;
+    startAuthenticatedGame();
+  } else {
+    rioHasSavedCharacter = false;
+    state.name = '';
+    selectArchetype('flame');
+    document.getElementById('input-char-name').value = '';
+    document.getElementById('auth-screen').classList.add('hidden');
+    document.getElementById('modal-char').classList.add('open');
+  }
+}
+document.getElementById('auth-submit').onclick = async () => {
+  const username = document.getElementById('auth-username').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const error = document.getElementById('auth-error');
+  error.textContent = 'Đang kết nối máy chủ…';
+  document.getElementById('auth-submit').disabled = true;
+  try {
+    const result = await apiRequest(authMode === 'login' ? '/api/auth/login' : '/api/auth/register', 'POST', { username, password });
+    await completeAuthentication(result.token);
+  } catch (err) {
+    error.textContent = err.message;
+  } finally {
+    document.getElementById('auth-submit').disabled = false;
+  }
+};
+document.getElementById('auth-password').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('auth-submit').click();
+});
+document.getElementById('btn-logout').onclick = async () => {
+  rioSavePlayer();
+  if (socket) socket.disconnect();
+  authToken = '';
+  localStorage.removeItem('rio_word_auth_token');
+  location.reload();
+};
+
+selectArchetype('flame');
+document.getElementById('input-char-name').value = '';
+document.getElementById('auth-screen').classList.remove('hidden');
+if (authToken) {
+  completeAuthentication(authToken).catch(() => {
+    authToken = '';
+    localStorage.removeItem('rio_word_auth_token');
+    document.getElementById('auth-screen').classList.remove('hidden');
+  });
+}
 </script>
 </body>
 </html>
