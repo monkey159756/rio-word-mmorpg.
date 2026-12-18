@@ -172,7 +172,15 @@ input,select{background:rgba(8,14,26,.85);color:#fff;border:1px solid rgba(255,2
     <label for="auth-username">Tên tài khoản</label>
     <input id="auth-username" autocomplete="username" maxlength="24" placeholder="3–24 chữ, số hoặc dấu _">
     <label for="auth-password">Mật khẩu</label>
-    <input id="auth-password" type="password" autocomplete="current-password" maxlength="128" placeholder="Ít nhất 8 ký tự">
+    <div style="display:flex;gap:6px;align-items:center">
+      <input id="auth-password" type="password" autocomplete="current-password" maxlength="128" placeholder="Ít nhất 8 ký tự" style="flex:1;min-width:0">
+      <button type="button" id="auth-toggle-password" class="btn-sec" style="padding:10px 9px">Hiện</button>
+    </div>
+    <label style="display:flex;align-items:center;gap:7px;margin-top:12px">
+      <input id="auth-remember-user" type="checkbox" style="width:auto">
+      <span>Ghi nhớ tên tài khoản trên thiết bị này</span>
+    </label>
+    <div style="font-size:10px;color:#94a3b8;line-height:1.4">Để lưu mật khẩu an toàn, hãy chọn “Lưu mật khẩu” khi trình duyệt hỏi. Game không lưu mật khẩu dạng chữ trong máy.</div>
     <button type="button" id="auth-submit" class="btn-primary auth-submit">Đăng nhập</button>
     <div id="auth-error"></div>
   </div>
@@ -200,7 +208,7 @@ input,select{background:rgba(8,14,26,.85);color:#fff;border:1px solid rgba(255,2
     <div class="hud-right">
       <button class="hud-btn muted" id="btn-pk">🚫 Cấm PK</button>
       <button class="hud-btn gold" id="btn-char-tab">🧙 Nhân Vật</button>
-      <button class="hud-btn mount-btn" id="btn-mount-tab">🐎 Thú Cưỡi</button>
+      <button class="hud-btn mount-btn" id="btn-mount-tab">✨ Vật Cưỡi</button>
       <button class="hud-btn boss-btn" id="btn-dungeon-tab">⚔️ Phụ Bản</button>
       <button class="hud-btn gold" id="btn-guild">🏯 Bang Hội</button>
       <button class="hud-btn boss-btn" id="btn-battlefield-tab" style="background:rgba(180,83,9,.68);border-color:rgba(253,224,71,.75);color:#fef08a">🚩 Chiến Trường</button>
@@ -691,21 +699,33 @@ const RECIPES = [
 ];
 
 const MOUNT_CATALOG = [
-  { id: 'horse',  name: 'Ngựa Chiến', shortCost: '100k', priceRio: 100000,   atkBonus: 18,  defBonus: 12,  hpBonus: 120,  spdBonus: 0.45 },
-  { id: 'wolf',   name: 'Sói Bạc',    shortCost: '500k', priceRio: 500000,   atkBonus: 42,  defBonus: 26,  hpBonus: 260,  spdBonus: 0.70 },
-  { id: 'lion',   name: 'Sư Tử',     shortCost: '1tr',  priceRio: 1000000,  atkBonus: 78,  defBonus: 48,  hpBonus: 480,  spdBonus: 0.90 },
-  { id: 'panther',name: 'Báo Đốm',    shortCost: '2m',   priceRio: 2000000,  atkBonus: 130, defBonus: 78,  hpBonus: 780,  spdBonus: 1.15 },
-  { id: 'kirin',  name: 'Kỳ Lân',     shortCost: '5m',   priceRio: 5000000,  atkBonus: 220, defBonus: 135, hpBonus: 1350, spdBonus: 1.40 },
-  { id: 'dragon', name: 'Rồng Thần',  shortCost: '10m',  priceRio: 10000000, atkBonus: 360, defBonus: 220, hpBonus: 2200, spdBonus: 1.70 },
-  { id: 'phoenix', name: 'Phượng Hoàng Rực Lửa', shortCost: '100m', priceRio: 100000000, atkBonus: 900, defBonus: 600, hpBonus: 9000, spdBonus: 2.40 },
-  { id: 'shadow_wolf', name: 'Thiên Lang Bóng Đêm', shortCost: '25m', priceRio: 25000000, atkBonus: 480, defBonus: 310, hpBonus: 3200, spdBonus: 1.95 },
-  { id: 'golden_lion', name: 'Kim Sư Hoàng Kim', shortCost: '35m', priceRio: 35000000, atkBonus: 560, defBonus: 390, hpBonus: 4200, spdBonus: 1.85 },
-  { id: 'jade_kirin', name: 'Bích Ngọc Kỳ Lân', shortCost: '45m', priceRio: 45000000, atkBonus: 650, defBonus: 470, hpBonus: 5200, spdBonus: 2.05 },
-  { id: 'frost_dragon', name: 'Băng Sương Long', shortCost: '80m', priceRio: 80000000, atkBonus: 820, defBonus: 560, hpBonus: 7600, spdBonus: 2.25 },
-  { id: 'celestial_panther', name: 'Thiên Ảnh Báo', shortCost: '18m', priceRio: 18000000, atkBonus: 390, defBonus: 250, hpBonus: 2700, spdBonus: 2.10 },
-  { id: 'storm_horse', name: 'Lôi Điện Thần Mã', shortCost: '15m', priceRio: 15000000, atkBonus: 340, defBonus: 230, hpBonus: 2400, spdBonus: 2.00 },
-  { id: 'abyss_dragon', name: 'Hắc Uyên Ma Long', shortCost: '150m', priceRio: 150000000, atkBonus: 1250, defBonus: 880, hpBonus: 12500, spdBonus: 2.65 }
+  { id:'flying_sword', name:'Phi Kiếm', icon:'🗡️', shortCost:'100k', priceRio:100000, atkBonus:18, defBonus:12, hpBonus:120, spdBonus:0.45 },
+  { id:'magic_broom', name:'Tiên Chổi', icon:'🧹', shortCost:'1m', priceRio:1000000, atkBonus:113, defBonus:74, hpBonus:770, spdBonus:0.61 },
+  { id:'divine_gourd', name:'Hồ Lô Thần', icon:'🏮', shortCost:'10m', priceRio:10000000, atkBonus:208, defBonus:136, hpBonus:1420, spdBonus:0.77 },
+  { id:'jade_vase', name:'Tịnh Bình', icon:'🏺', shortCost:'20m', priceRio:20000000, atkBonus:303, defBonus:198, hpBonus:2070, spdBonus:0.93 },
+  { id:'golden_lotus', name:'Kim Liên Đài', icon:'🪷', shortCost:'30m', priceRio:30000000, atkBonus:398, defBonus:260, hpBonus:2720, spdBonus:1.09 },
+  { id:'white_cloud', name:'Đám Mây Trắng', icon:'☁️', shortCost:'40m', priceRio:40000000, atkBonus:493, defBonus:322, hpBonus:3370, spdBonus:1.25 },
+  { id:'banana_fan', name:'Quạt Ba Tiêu', icon:'🪭', shortCost:'50m', priceRio:50000000, atkBonus:588, defBonus:384, hpBonus:4020, spdBonus:1.41 },
+  { id:'ruyi_staff', name:'Gậy Như Ý', icon:'🪄', shortCost:'60m', priceRio:60000000, atkBonus:683, defBonus:446, hpBonus:4670, spdBonus:1.57 },
+  { id:'dragon_pearl', name:'Long Châu', icon:'🔮', shortCost:'70m', priceRio:70000000, atkBonus:778, defBonus:508, hpBonus:5320, spdBonus:1.73 },
+  { id:'rainbow_cloud', name:'Đám Mây Ngũ Sắc', icon:'🌈', shortCost:'80m', priceRio:80000000, atkBonus:873, defBonus:570, hpBonus:5970, spdBonus:1.89 },
+  { id:'wind_fire_wheel', name:'Phong Hỏa Luân', icon:'☸️', shortCost:'90m', priceRio:90000000, atkBonus:968, defBonus:632, hpBonus:6620, spdBonus:2.05 },
+  { id:'golden_bell', name:'Kim Chung', icon:'🔔', shortCost:'100m', priceRio:100000000, atkBonus:1063, defBonus:694, hpBonus:7270, spdBonus:2.21 },
+  { id:'divine_spear', name:'Thần Kích', icon:'🔱', shortCost:'150m', priceRio:150000000, atkBonus:1158, defBonus:756, hpBonus:7920, spdBonus:2.37 },
+  { id:'phoenix_feather', name:'Phượng Vũ', icon:'🪽', shortCost:'200m', priceRio:200000000, atkBonus:1253, defBonus:818, hpBonus:8570, spdBonus:2.53 }
 ];
+
+function migrateLegacyMounts(playerState) {
+  if (!playerState || typeof playerState !== 'object') return;
+  const legacyMap = {"horse": "flying_sword", "wolf": "magic_broom", "lion": "divine_gourd", "panther": "jade_vase", "kirin": "golden_lotus", "dragon": "white_cloud", "phoenix": "banana_fan", "shadow_wolf": "ruyi_staff", "golden_lion": "dragon_pearl", "jade_kirin": "rainbow_cloud", "frost_dragon": "wind_fire_wheel", "celestial_panther": "golden_bell", "storm_horse": "divine_spear", "abyss_dragon": "phoenix_feather"};
+  if (Array.isArray(playerState.ownedMounts)) {
+    playerState.ownedMounts = [...new Set(playerState.ownedMounts.map(id => legacyMap[id] || id)
+      .filter(id => MOUNT_CATALOG.some(mt => mt.id === id)))];
+  }
+  if (playerState.activeMountId) playerState.activeMountId = legacyMap[playerState.activeMountId] || playerState.activeMountId;
+  if (playerState.activeMountId && !MOUNT_CATALOG.some(mt => mt.id === playerState.activeMountId)) playerState.activeMountId = null;
+}
+
 
 const POTION_ITEMS = [
   { id: 'hp_s', label: '❤️ Bình Máu Nhỏ (+50 HP)', costRio: 80, kind: 'hp', amount: 50 },
@@ -2250,6 +2270,37 @@ function drawRealCreature(targetCtx, mountId, cx, cy, scale = 1, facing = 'right
   targetCtx.fill();
 
   targetCtx.translate(0, bodyBob);
+
+  // Magical mounts: floating artifacts/clouds, not animal silhouettes.
+  const magicalMounts = {
+    flying_sword:'🗡️', magic_broom:'🧹', divine_gourd:'🏮',
+    jade_vase:'🏺', golden_lotus:'🪷', white_cloud:'☁️',
+    banana_fan:'🪭', ruyi_staff:'🪄', dragon_pearl:'🔮',
+    rainbow_cloud:'🌈', wind_fire_wheel:'☸️', golden_bell:'🔔',
+    divine_spear:'🔱', phoenix_feather:'🪽'
+  };
+  if (magicalMounts[originalMountId]) {
+    const bob = Math.sin(performance.now() * 0.004 + stridePhase) * (isMoving ? 2.2 : 1.2);
+    const glow = targetCtx.createRadialGradient(0, 0, 2, 0, 0, 30);
+    glow.addColorStop(0, 'rgba(250,204,21,.34)');
+    glow.addColorStop(1, 'rgba(56,189,248,0)');
+    targetCtx.fillStyle = glow;
+    targetCtx.beginPath(); targetCtx.ellipse(0, 8, 31, 17, 0, 0, Math.PI*2); targetCtx.fill();
+    targetCtx.save();
+    targetCtx.translate(0, bob - 5);
+    targetCtx.rotate(Math.sin(performance.now() * 0.002 + stridePhase) * 0.035);
+    targetCtx.textAlign = 'center';
+    targetCtx.textBaseline = 'middle';
+    targetCtx.font = '30px "Apple Color Emoji","Segoe UI Emoji",sans-serif';
+    targetCtx.shadowColor = '#facc15'; targetCtx.shadowBlur = 13;
+    targetCtx.fillText(magicalMounts[originalMountId], 0, 0);
+    targetCtx.restore();
+    targetCtx.strokeStyle = 'rgba(250,204,21,.72)';
+    targetCtx.lineWidth = 1.4;
+    targetCtx.beginPath(); targetCtx.ellipse(0, 13, 23, 5, 0, 0, Math.PI*2); targetCtx.stroke();
+    targetCtx.restore();
+    return;
+  }
 
   if (mountId === 'horse') {
     drawArticulatedLeg(targetCtx, -11, 6, -2.2, 6.5, -1.5, 13.5, s3, '#9a3412', '#7c2d12', 'hoof');
@@ -4083,7 +4134,7 @@ function openModalTab(tab) {
   const navHtml = `
     <div class="tabs">
       <button class="tab-btn ${tab==='char'?'active':''}" onclick="openModalTab('char')">🧙 Nhân Vật</button>
-      <button class="tab-btn ${tab==='mount'?'active':''}" onclick="openModalTab('mount')">🐎 Thú Cưỡi</button>
+      <button class="tab-btn ${tab==='mount'?'active':''}" onclick="openModalTab('mount')">✨ Vật Cưỡi</button>
       <button class="tab-btn ${tab==='dungeon'?'active':''}" onclick="openModalTab('dungeon')">⚔️ Phụ Bản (${clearedCount}/${TOTAL_DUNGEON_STAGES})</button>
       <button class="tab-btn ${tab==='battlefield'?'active':''}" onclick="openModalTab('battlefield')">🚩 Chiến Trường 10v10</button>
       <button class="tab-btn ${tab==='guild'?'active':''}" onclick="openModalTab('guild')">🏯 Bang Hội</button>
@@ -4464,11 +4515,11 @@ function openModalTab(tab) {
 
   if (tab === 'mount') {
     const activeMt = getActiveMount();
-    titleEl.innerHTML = `🐎 Thú Cưỡi (${state.ownedMounts.length}/${MOUNT_CATALOG.length}) · RIO: ${state.rio.toLocaleString()}`;
+    titleEl.innerHTML = `✨ Vật Cưỡi (${state.ownedMounts.length}/${MOUNT_CATALOG.length}) · RIO: ${state.rio.toLocaleString()}`;
     bodyEl.innerHTML = navHtml + `
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;padding:7px 9px;background:rgba(14,116,144,.22);border:1px solid rgba(103,232,249,.4);border-radius:8px">
         <div>
-          🐎 <b>Đang cưỡi:</b> ${activeMt ? `<b style="color:#67e8f9">${activeMt.name}</b> (+${activeMt.atkBonus} ATK · +${activeMt.defBonus} DEF · +${activeMt.hpBonus} HP · +${activeMt.spdBonus} Tốc chạy)` : 'Chưa cưỡi thú'}
+          ✨ <b>Đang sử dụng:</b> ${activeMt ? `<b style="color:#67e8f9">${activeMt.name}</b> (+${activeMt.atkBonus} ATK · +${activeMt.defBonus} DEF · +${activeMt.hpBonus} HP · +${activeMt.spdBonus} Tốc chạy)` : 'Chưa cưỡi thú'}
         </div>
         <div style="display:flex;gap:4px">
           <button class="btn-sec" onclick="grantTestRio(1000000)">+1tr RIO Test</button>
@@ -4481,7 +4532,7 @@ function openModalTab(tab) {
           const riding = state.activeMountId === mt.id;
           return `<div class="card" style="${riding ? 'border-color:#22d3ee;background:rgba(14,116,144,.24)' : ''}">
             <div class="card-head">
-              <span>${mt.name}</span>
+              <span>${mt.icon || '✨'} ${mt.name}</span>
               <span class="badge ${riding ? 'b-rare' : (owned ? 'b-epic' : 'b-legendary')}">${riding ? 'Đang cưỡi' : (owned ? 'Đã sở hữu' : mt.shortCost + ' RIO')}</span>
             </div>
             <div class="mount-preview-stage">
@@ -4493,7 +4544,7 @@ function openModalTab(tab) {
               • Sinh lực: <b>+${mt.hpBonus} HP</b> · Tốc chạy: <b>+${mt.spdBonus}</b>
             </div>
             <button class="${riding ? 'btn-sec' : 'btn-primary'}" onclick="buyMount('${mt.id}')">
-              ${riding ? 'Xuống Ngựa / Thú' : (owned ? 'Cưỡi ' + mt.name : 'Mua ' + mt.shortCost + ' RIO')}
+              ${riding ? 'Ngừng sử dụng' : (owned ? 'Dùng ' + mt.name : 'Mua ' + mt.shortCost + ' RIO')}
             </button>
           </div>`;
         }).join('')}
@@ -5335,6 +5386,19 @@ function setAuthMode(mode) {
 document.getElementById('auth-tab-login').onclick = () => setAuthMode('login');
 document.getElementById('auth-tab-register').onclick = () => setAuthMode('register');
 
+// Remember only the username; let the browser's password manager store credentials securely.
+const savedRioUsername = localStorage.getItem('rio_word_saved_username') || '';
+if (savedRioUsername) {
+  document.getElementById('auth-username').value = savedRioUsername;
+  document.getElementById('auth-remember-user').checked = true;
+}
+document.getElementById('auth-toggle-password').onclick = () => {
+  const field = document.getElementById('auth-password');
+  const showing = field.type === 'text';
+  field.type = showing ? 'password' : 'text';
+  document.getElementById('auth-toggle-password').textContent = showing ? 'Hiện' : 'Ẩn';
+};
+
 function startAuthenticatedGame() {
   if (gameStarted) return;
   gameStarted = true;
@@ -5353,6 +5417,7 @@ async function completeAuthentication(token) {
   const hasCharacter = !!(character.name && character.archetype);
   if (hasCharacter) {
     rioMergeSaved(state, character);
+    migrateLegacyMounts(state);
     rioHasSavedCharacter = true;
     selectArchetype(state.archetype);
     document.getElementById('input-char-name').value = state.name;
@@ -5369,6 +5434,8 @@ async function completeAuthentication(token) {
 document.getElementById('auth-submit').onclick = async () => {
   const username = document.getElementById('auth-username').value.trim();
   const password = document.getElementById('auth-password').value;
+  if (document.getElementById('auth-remember-user').checked) localStorage.setItem('rio_word_saved_username', username);
+  else localStorage.removeItem('rio_word_saved_username');
   const error = document.getElementById('auth-error');
   error.textContent = 'Đang kết nối máy chủ…';
   document.getElementById('auth-submit').disabled = true;
